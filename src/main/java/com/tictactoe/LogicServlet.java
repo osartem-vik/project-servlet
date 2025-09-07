@@ -25,8 +25,8 @@ public class LogicServlet extends HttpServlet {
         int index = getSelectedIndex(req);
         Sign currentSign = field.getField().get(index);
 
-        // Перевіряємо, що ячейка, на яку відбувся клік, порожня.
-        // В іншому випадку нічого не робимо і посилаємо користувача на ту ж саму сторінку без змін
+        // Перевіряємо, що ячейка, на яку клікнули, порожня.
+        // В іншому випадку нічого не робимо і направляємо користувача на ту ж сторінку без змін
         // параметрів у сесії
         if (Sign.EMPTY != currentSign) {
             RequestDispatcher dispatcher = getServletContext().getRequestDispatcher("/index.jsp");
@@ -34,14 +34,38 @@ public class LogicServlet extends HttpServlet {
             return;
         }
 
-        // Ставимо хрестик в ячейці, на яку клікнув користувач
+        // ставимо хрестик у ячейці, по якій клікнув користувач
         field.getField().put(index, Sign.CROSS);
+
+        // Перевіряємо, чи не переміг хрестик після додавання останнього кліка користувача
+        if (checkWin(resp, currentSession, field)) {
+            return;
+        }
 
         // Отримуємо порожню ячейку поля
         int emptyFieldIndex = field.getEmptyFieldIndex();
 
         if (emptyFieldIndex >= 0) {
             field.getField().put(emptyFieldIndex, Sign.NOUGHT);
+            // Перевіряємо, чи не переміг нулик після додавання останнього нулика
+            if (checkWin(resp, currentSession, field)) {
+                return;
+            }
+        }
+        // Якщо порожньої ячейки нема і ніхто не переміг – це нічия
+        else {
+            // Додаємо до сесії прапорець, який сигналізує, що відбулася нічия
+            currentSession.setAttribute("draw", true);
+
+            // Рахуємо список значків
+            List<Sign> data = field.getFieldData();
+
+            // Оновлюємо цей список в сесії
+            currentSession.setAttribute("data", data);
+
+            // Шлемо редирект
+            resp.sendRedirect("/index.jsp");
+            return;
         }
 
         // Рахуємо список значків
@@ -52,7 +76,29 @@ public class LogicServlet extends HttpServlet {
         currentSession.setAttribute("field", field);
 
         resp.sendRedirect("/index.jsp");
+    }
 
+    /**
+     * Метод перевіряє, чи нема трьох хрестиків/нуликов в ряд.
+     * Повертає true/false
+     */
+    private boolean checkWin(HttpServletResponse response, HttpSession currentSession, Field field) throws IOException {
+        Sign winner = field.checkWin();
+        if (Sign.CROSS == winner || Sign.NOUGHT == winner) {
+            // Додаємо прапорець, який показує, що хтось переміг
+            currentSession.setAttribute("winner", winner);
+
+            // Рахуємо список значків
+            List<Sign> data = field.getFieldData();
+
+            // Оновлюємо цей список у сесїі
+            currentSession.setAttribute("data", data);
+
+            // Шлемо редирект
+            response.sendRedirect("/index.jsp");
+            return true;
+        }
+        return false;
     }
 
     private int getSelectedIndex(HttpServletRequest request) {
@@ -68,27 +114,5 @@ public class LogicServlet extends HttpServlet {
             throw new RuntimeException("Session is broken, try one more time");
         }
         return (Field) fieldAttribute;
-    }
-    /**
-     * Метод перевіряє, чи нема трьох хрестиків/нуликів в один ряд.
-     * Повертає true/false
-     */
-    private boolean checkWin(HttpServletResponse response, HttpSession currentSession, Field field) throws IOException {
-        Sign winner = field.checkWin();
-        if (Sign.CROSS == winner || Sign.NOUGHT == winner) {
-            // Додаємо прапорець, який показує, що хтось переміг
-            currentSession.setAttribute("winner", winner);
-
-            // Рахуємо список значків
-            List<Sign> data = field.getFieldData();
-
-            // Оновлюємо цей список у сесії
-            currentSession.setAttribute("data", data);
-
-            // Шлемо редирект
-            response.sendRedirect("/index.jsp");
-            return true;
-        }
-        return false;
     }
 }
